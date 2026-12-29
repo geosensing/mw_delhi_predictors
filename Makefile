@@ -1,4 +1,4 @@
-.PHONY: analysis archive format lint test check
+.PHONY: analysis archive imagery expanded oos format lint test check
 
 analysis:
 	python3 -m scripts.predict_presence
@@ -7,6 +7,17 @@ analysis:
 archive:
 	python3 -m scripts.inventory_archive > outputs/archive_inventory.csv
 	python3 -m scripts.match_revisits > outputs/revisits.csv
+
+imagery:
+	python3 -m scripts.fetch_ncr_imagery --source all --workers 8
+	python3 -m scripts.parse_ncr_imagery
+
+expanded:
+	python3 -m scripts.compare_delhi_sources
+
+oos:
+	python3 -m scripts.fetch_osm_features
+	python3 -m scripts.run_oos_benchmark
 
 format:
 	isort --profile black scripts tests

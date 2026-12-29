@@ -99,6 +99,89 @@ pixels in all seven early frames. See
 [outputs/revisits.csv](outputs/revisits.csv), and
 [docs/audit_study_plan.md](docs/audit_study_plan.md).
 
+Expanding to live APIs across all of Delhi NCR (76.8–77.6 E, 28.3–28.9 N)
+via KartaView v2.0 (192 tiles of 0.05° × 0.05°) and Mapillary v4 vector tiles
+(`mly1_public` z=14, 1,184 tiles) yields **197,592** unique frames (**188,289**
+Mapillary, **9,303** KartaView):
+
+- **In-window (Nov 2013–Jan 2016):** **6,783** Mapillary frames across **267**
+  sequences (1,136 in 2014 across 41 300 m cells; 3,858 in 2015 across 344
+  cells; 1,789 in Jan 2016 across 35 cells) and **0** KartaView frames.
+- **Post-2016:** **190,793** frames (**181,490** Mapillary, **9,303**
+  KartaView), concentrated in 2021 (17,786), 2024 (15,907), 2025 (49,061), and
+  2026 (71,072).
+- **2013–2016 vs. post-2016 revisits (heading within 30°):** **822** early
+  frames across **133** 300 m cells within 10 m, **1,143** across **153** cells
+  within 25 m, and **1,362** across **164** cells within 50 m (compared with 7
+  frames in Global Streetscapes). Note that Mapillary vector tiles do not carry
+  OSM `way_id`, so Mapillary revisit counts screen on distance and heading
+  alignment rather than OSM road ID.
+
+See [outputs/ncr_imagery_coverage.csv](outputs/ncr_imagery_coverage.csv) and
+[outputs/ncr_imagery_revisits.csv](outputs/ncr_imagery_revisits.csv).
+`fetch_ncr_imagery.py` reads `MAPILLARY_TOKEN` from the environment or
+`~/.config/mapillary/auth.json`.
+
+### 4. Across five Delhi datasets, male crowd count leads and larger crowds under-shoot i.i.d. presence
+
+Comparing `data/build/pilot.csv` against Delhi records from four sibling
+repositories (`mw_bikecam_india`, `mw_survey_delhi`, `streetsight`, and
+`mw_streetview`; 5,431 total geocoded frames) under the same 300 m UTM Zone 43N
+spatial holdouts with 100 m buffers shows two consistent patterns:
+
+- **Crowd count drives held-out prediction across all large sources:** on all
+  geocoded frames, `ln(1 + men)` reduces held-out Brier error by **21.7%** in
+  `survey_delhi` (n=1,948), **17.8%** in `streetsight_delhi` (n=769), and
+  **9.9%** in `bikecam_delhi` (n=2,274). Adding street-infrastructure indicators
+  does not improve over `men` in `pilot_streetscapes` or `streetsight_delhi`,
+  and adds a modest +1.3 percentage points of Brier skill in `bikecam_delhi`
+  (driven mainly by `bus_station` and `footpath`).
+- **Female share is 15%–20%, but larger crowds show spatial clustering:**
+  pooled female pedestrian share is 14.6% (`pilot`, ex-2017), 15.8%
+  (`streetview`), 18.0% (`survey`), 19.2% (`streetsight`), and 20.1%
+  (`bikecam`). In all three large datasets, observed female presence in 4–7 and
+  8+ pedestrian crowds falls **7–29 percentage points below** the i.i.d.
+  constant-share benchmark `mean(1 − (1 − p)^n)`, indicating gender clustering
+  across scenes rather than independent arrivals.
+
+See [outputs/expanded_sources.csv](outputs/expanded_sources.csv),
+[outputs/expanded_predictions.csv](outputs/expanded_predictions.csv),
+[outputs/expanded_predictor_importance.csv](outputs/expanded_predictor_importance.csv),
+and [outputs/expanded_crowd_composition.csv](outputs/expanded_crowd_composition.csv).
+
+### 5. Large-N spatial-zone and cross-source OOS benchmark (5,132 geocoded frames)
+
+Pooling all four geocoded Delhi datasets (`bikecam_delhi`, `survey_delhi`,
+`streetsight_delhi`, `streetview_delhi`; **5,132** frames, **1,185** positive)
+with uniform OpenStreetMap transit, POI, and road-network features under
+10-fold contiguous spatial-zone CV (2 km blocks, 500 m buffer) and
+leave-one-source-out (LOSO) transfer shows:
+
+- **Ex-ante predictability (no `men_count`) is real but modest, driven by local
+  street density:** `osm_only` L2 logistic regression achieves **+5.12%**
+  held-out Brier skill on all 5,132 frames (dominated by `road_density_250m`
+  and non-highway streets; dropping `road_network` increases OOS Brier error by
+  +4.0%). On the 3,043 frames with both OSM and photo-coded infrastructure
+  (`bikecam` + `streetsight`), combining both reaches **+7.27%** Brier skill
+  (vs. +4.80% OSM alone and +2.88% photo infrastructure alone).
+- **Crowd size dominates presence and transfers cleanly across sources:**
+  `men_only` reaches **+21.80%** spatial-zone Brier skill (calibration slope
+  0.995; +22.50% with OSM + source FE) and transfers across completely
+  different cameras, years, and annotators (`+21.7%` recalibrated skill on
+  `survey_delhi`, `+18.1%` on `streetsight_delhi`, `+10.0%` on `bikecam_delhi`,
+  calibration slopes `0.94–1.05`). Regularized logistic regression consistently
+  outperforms `HistGradientBoostingClassifier` OOS.
+- **OSM built-environment features do not predict female share OOS:** on the
+  2,907 occupied frames, binomial L2 logistic regression of
+  `women / (women + men)` has **−1.91%** (`osm_only`) and **−0.97%**
+  (`osm_plus_source_fe`) held-out weighted Brier skill. Built-environment
+  features predict *foot traffic*, not the *gender ratio* of pedestrians.
+
+See [outputs/oos_spatial_benchmark.csv](outputs/oos_spatial_benchmark.csv),
+[outputs/oos_cross_source.csv](outputs/oos_cross_source.csv), and
+[outputs/oos_feature_effects.csv](outputs/oos_feature_effects.csv). Run
+`make oos` to rebuild from cached Overpass layers and sibling repositories.
+
 ## Reproduce
 
 The pilot analysis runs offline from `data/build/pilot.csv` with no external
@@ -116,6 +199,9 @@ unit test suite (`tests/`), and `black`, `isort`, and `flake8`.
 To rebuild the Global Streetscapes archive tables (`outputs/archive_inventory.csv`
 and `outputs/revisits.csv`), download the pinned Parquet snapshot linked above
 and run `make archive` (or pass the Parquet directory to each script directly).
+To refresh the Delhi NCR KartaView/Mapillary metadata tables, run `make imagery`
+(set `MAPILLARY_TOKEN` to include Mapillary v4). To rebuild the five-source
+Delhi comparison from sibling checkouts, run `make expanded`.
 
 ## Files and pipeline
 
@@ -123,19 +209,30 @@ and run `make archive` (or pass the Parquet directory to each script directly).
 |---|---|
 | `data/build/pilot.csv` | 299-photo analysis table with precomputed spatial splits; see [data/README.md](data/README.md) |
 | `data/raw/safetipin/` | Ignored by Git; local landing folder for restricted Safetipin audit files |
+| `data/raw/imagery/` | Ignored by Git; resumable per-tile `.jsonl.gz` checkpoints and `frame.parquet` |
+| `data/extracted/` | Ignored by Git; parsed `ncr_imagery_metadata.parquet`, `SCHEMA.json`, and `CHECKSUMS` |
 | `docs/audit_study_plan.md` | Pre-analysis protocol for linking Safetipin audits and staged imagery |
 | `docs/vision_coding_prompt.txt` | Blind street-feature coding prompt for human and model validation |
 | `scripts/paths.py` | Central paths and pinned Global Streetscapes snapshot revision |
 | `scripts/inventory_archive.py` | Counts New Delhi Global Streetscapes frames by provider and audit window |
 | `scripts/match_revisits.py` | Pairs in-window (2015) and later (2021) frames on the same road and heading |
+| `scripts/fetch_ncr_imagery.py` | Resumable tiled metadata fetcher for KartaView v2.0 and Mapillary v4 over Delhi NCR |
+| `scripts/parse_ncr_imagery.py` | Offline parser producing typed Parquet, `SCHEMA.json`, `CHECKSUMS`, and NCR coverage/revisit CSVs |
 | `scripts/predict_presence.py` | Builds `data/build/pilot.csv` (optional) and fits spatially held-out logistic models |
 | `scripts/interpret_predictors.py` | Computes leave-one-predictor-out Brier importance and crowd composition benchmarks |
-| `outputs/archive_inventory.csv` | Frame and sequence counts by source and period |
+| `scripts/compare_delhi_sources.py` | Cross-source spatial prediction and constant-share crowd decomposition across five Delhi datasets |
+| `outputs/archive_inventory.csv` | Frame and sequence counts by source and period (Global Streetscapes) |
 | `outputs/revisits.csv` | Seven screened 2015–2021 revisit pairs with pixel-share features (`_pct`) |
-| `outputs/predictions.csv` | Held-out Brier scores, AUCs, and full-sample logistic coefficients |
-| `outputs/predictor_importance.csv` | Percentage change in held-out Brier error when omitting each predictor |
-| `outputs/crowd_composition.csv` | Observed female presence vs. constant-share benchmark by crowd size |
-| `tests/` | Unit tests for date windows, revisit screening, spatial buffers, and composition denominators |
+| `outputs/ncr_imagery_coverage.csv` | NCR-wide KartaView coverage by period and year (frames, sequences, OSM ways, 300 m cells) |
+| `outputs/ncr_imagery_revisits.csv` | NCR-wide 2013–2016 vs. post-2016 and cross-year post-2016 revisit counts |
+| `outputs/predictions.csv` | Held-out Brier scores, AUCs, and full-sample logistic coefficients (pilot) |
+| `outputs/predictor_importance.csv` | Percentage change in held-out Brier error when omitting each predictor (pilot) |
+| `outputs/crowd_composition.csv` | Observed female presence vs. constant-share benchmark by crowd size (pilot) |
+| `outputs/expanded_sources.csv` | Sample sizes, base rates, female shares, and spatial cell counts across five Delhi sources |
+| `outputs/expanded_predictions.csv` | Spatially held-out Brier scores, Brier skill, AUCs, and coefficients across sources |
+| `outputs/expanded_predictor_importance.csv` | Leave-one-predictor-out Brier importance for sources with infrastructure features |
+| `outputs/expanded_crowd_composition.csv` | Constant-share crowd decomposition across five Delhi sources |
+| `tests/` | Unit tests for date windows, revisit screening, spatial buffers, imagery checkpoints, and composition denominators |
 
 ## Related repositories
 
