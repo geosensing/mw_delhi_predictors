@@ -8,12 +8,10 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
-REV = "7bd2e7697a3cb5f74ff05bd718babdb927f8b60d"
-CACHE = Path.home() / ".cache/huggingface/hub"
-DEFAULT = CACHE / f"datasets--NUS-UAL--global-streetscapes/snapshots/{REV}/data/parquet"
+from scripts.paths import DEFAULT_ARCHIVE_DIR
 
 
-def period(row):
+def classify_period(row):
     if row["year"] in (None, 1970) or not row["month"] or not row["day"]:
         return "unknown"
     day = date(row["year"], row["month"], row["day"])
@@ -24,7 +22,7 @@ def period(row):
     return day.isoformat()
 
 
-def inventory(root):
+def load_archive_metadata(root):
     ids = pq.read_table(
         root / "simplemaps.parquet",
         columns=["uuid"],
@@ -42,10 +40,10 @@ def inventory(root):
     return rows
 
 
-def summarize(rows):
+def summarize_inventory(rows):
     groups = {}
     for row in rows:
-        key = row["source"], period(row)
+        key = row["source"], classify_period(row)
         groups.setdefault(key, []).append(row["sequence_id"])
     for key, sequences in sorted(groups.items()):
         known = [s for s in sequences if s]
@@ -53,9 +51,11 @@ def summarize(rows):
 
 
 if __name__ == "__main__":
-    rows = inventory(Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT)
+    rows = load_archive_metadata(
+        Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_ARCHIVE_DIR
+    )
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
         ["source", "period_or_date", "images", "known_sequences", "missing_sequence"]
     )
-    writer.writerows(summarize(rows))
+    writer.writerows(summarize_inventory(rows))

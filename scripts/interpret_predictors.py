@@ -4,14 +4,15 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 
-from predict import MODELS, folds, load_data, samples
+from scripts.paths import COMPOSITION_CSV, IMPORTANCE_CSV
+from scripts.predict_presence import MODELS, iter_folds, iter_samples, load_data
 
 
-def importance(frame, label):
+def compute_importance(frame, label):
     fields = MODELS["extended"]
     y = frame.seen.to_numpy()
     errors = {}
-    splits = list(folds(frame, label))
+    splits = list(iter_folds(frame, label))
     for omit in ["none", *fields]:
         x = frame[[f for f in fields if f != omit]].to_numpy(dtype=float)
         predictions = np.full(len(frame), np.nan)
@@ -27,7 +28,7 @@ def importance(frame, label):
         )
 
 
-def composition(frame):
+def compute_composition(frame):
     crowd = frame.person_count + frame.rider_count
     if not (crowd >= 1).all():
         raise ValueError("Expected a positive independent crowd count")
@@ -53,15 +54,17 @@ def composition(frame):
 
 if __name__ == "__main__":
     data = load_data()
-    for analysis in [importance, composition]:
+    for analysis, out_path in [
+        (compute_importance, IMPORTANCE_CSV),
+        (compute_composition, COMPOSITION_CSV),
+    ]:
         results = []
-        for sample, frame in samples(data):
+        for sample, frame in iter_samples(data):
             rows = (
-                importance(frame, sample)
-                if analysis is importance
-                else composition(frame)
+                compute_importance(frame, sample)
+                if analysis is compute_importance
+                else compute_composition(frame)
             )
             results.extend(dict(sample=sample, **r) for r in rows)
-        pd.DataFrame(results).to_csv(
-            f"{analysis.__name__}.csv", index=False, float_format="%.6f"
-        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(results).to_csv(out_path, index=False, float_format="%.6f")

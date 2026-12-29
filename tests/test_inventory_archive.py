@@ -1,6 +1,6 @@
 import unittest
 
-from inventory import period, summarize
+from scripts.inventory_archive import classify_period, summarize_inventory
 
 
 class InventoryTest(unittest.TestCase):
@@ -14,11 +14,15 @@ class InventoryTest(unittest.TestCase):
             (2015, None, None, "unknown"),
         ]
         for year, month, day, expected in cases:
-            self.assertEqual(period(dict(year=year, month=month, day=day)), expected)
+            self.assertEqual(
+                classify_period(dict(year=year, month=month, day=day)), expected
+            )
 
     def test_adjacent_frames(self):
         rows = [
             dict(source="A", year=2015, month=9, day=6, sequence_id=s)
             for s in ["x", "x", "y", None]
         ]
-        self.assertEqual(list(summarize(rows)), [("A", "2015-09-06", 4, 2, 1)])
+        self.assertEqual(
+            list(summarize_inventory(rows)), [("A", "2015-09-06", 4, 2, 1)]
+        )

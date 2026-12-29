@@ -1,7 +1,6 @@
 """Predict whether Muse recorded a female pedestrian in a selected photo."""
 
 import re
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -11,9 +10,14 @@ from scipy.spatial.distance import cdist
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, roc_auc_score
 
-from revisits import DEFAULT, enrich
+from scripts.match_revisits import enrich_archive_metadata
+from scripts.paths import (
+    CROWDPHOTOS_CSV,
+    DEFAULT_ARCHIVE_DIR,
+    PILOT_CSV,
+    PREDICTIONS_CSV,
+)
 
-SOURCE = Path("../mw_crowdphotos/outputs/coded_photo_place_metadata.csv")
 MODELS = {
     "base": [],
     "people": ["people"],
@@ -24,10 +28,10 @@ MODELS = {
 
 
 def prepare_data():
-    raw = pd.read_csv(SOURCE).query("city_ascii == 'New Delhi'")
-    photos = pd.DataFrame(enrich(DEFAULT))
+    raw = pd.read_csv(CROWDPHOTOS_CSV).query("city_ascii == 'New Delhi'")
+    photos = pd.DataFrame(enrich_archive_metadata(DEFAULT_ARCHIVE_DIR))
     places = pq.read_table(
-        DEFAULT / "places365.parquet",
+        DEFAULT_ARCHIVE_DIR / "places365.parquet",
         columns=["uuid", "place"],
         filters=[("uuid", "in", raw.uuid.tolist())],
     ).to_pandas()
@@ -53,8 +57,8 @@ def prepare_data():
     data["lamp"] = data["Street-Light"] > 0
     # Preserve geographic exclusions without publishing camera coordinates.
     splits = {}
-    for label, subset in samples(data):
-        for i, (train, test) in enumerate(spatial_folds(subset)):
+    for label, subset in iter_samples(data):
+        for i, (train, test) in enumerate(build_spatial_folds(subset)):
             role = np.full(len(data), "skip")
             role[subset.index[train]] = "fit"
             role[subset.index[test]] = "test"
@@ -70,24 +74,25 @@ def prepare_data():
         "lamp",
         "market",
     ]
-    data[fields].join(pd.DataFrame(splits)).to_csv("pilot.csv", index=False)
+    PILOT_CSV.parent.mkdir(parents=True, exist_ok=True)
+    data[fields].join(pd.DataFrame(splits)).to_csv(PILOT_CSV, index=False)
 
 
 def load_data():
-    data = pd.read_csv("pilot.csv")
+    data = pd.read_csv(PILOT_CSV)
     data["men"] = np.log1p(data.men_count)
     data["people"] = np.log1p(data.person_count + data.rider_count)
     data["seen"] = (data.women_count > 0).astype(int)
     return data
 
 
-def samples(data):
+def iter_samples(data):
     yield "all", data
     yield "exclude_cluster", data[data.year != 2017]
     yield "road_visible", data[data.road_visible]
 
 
-def folds(data, label):
+def iter_folds(data, label):
     roles = data.filter(regex=f"^{label}_split_")
     if not roles.eq("test").sum(axis=1).eq(1).all():
         raise ValueError("Each frame needs one test split")
@@ -97,7 +102,7 @@ def folds(data, label):
             yield np.flatnonzero(roles[column] == "fit"), test
 
 
-def spatial_folds(data):
+def build_spatial_folds(data):
     x, y = Transformer.from_crs(4326, 32643, always_xy=True).transform(
         data.lon.to_numpy(), data.lat.to_numpy()
     )
@@ -112,9 +117,9 @@ def spatial_folds(data):
         yield train, test
 
 
-def evaluate(data, label):
+def evaluate_models(data, label):
     y = data.seen.to_numpy()
-    splits = list(folds(data, label))
+    splits = list(iter_folds(data, label))
     for name, fields in MODELS.items():
         x = data[fields].to_numpy(dtype=float)
         pred = np.full(len(y), np.nan)
@@ -142,15 +147,16 @@ def evaluate(data, label):
 
 
 if __name__ == "__main__":
-    d = load_data()
-    print("market", d.market.sum())
+    data = load_data()
+    print("market", data.market.sum())
     results = []
-    for label, frame in samples(d):
+    for label, frame in iter_samples(data):
         print(
             label,
             frame.groupby(
                 pd.cut(frame.men_count, [-1, 0, 1, 2, 5, np.inf]), observed=True
             ).seen.agg(["sum", "size", "mean"]),
         )
-        results.extend(evaluate(frame, label))
-    pd.DataFrame(results).to_csv("prediction.csv", index=False, float_format="%.6f")
+        results.extend(evaluate_models(frame, label))
+    PREDICTIONS_CSV.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(results).to_csv(PREDICTIONS_CSV, index=False, float_format="%.6f")

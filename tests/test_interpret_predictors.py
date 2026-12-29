@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from interpret import composition
+from scripts.interpret_predictors import compute_composition
 
 
 class CompositionTest(unittest.TestCase):
@@ -16,7 +16,7 @@ class CompositionTest(unittest.TestCase):
                 seen=[0, 1, 1],
             )
         )
-        low, high = composition(data)
+        low, high = compute_composition(data)
         self.assertEqual(low["presence_pct"], 50)
         self.assertEqual(low["constant_share_presence_pct"], 37.5)
         self.assertEqual(high["presence_pct"], 100)
