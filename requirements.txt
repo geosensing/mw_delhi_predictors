@@ -5,7 +5,7 @@ scipy==1.16.3
 pyarrow==23.0.1
 pyogrio==0.12.1
 pyproj==3.7.2
-requests==2.32.5
+requests==2.33.0
 black==26.10.1
 isort==8.0.1
 flake8==7.3.0
