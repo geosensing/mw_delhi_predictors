@@ -182,6 +182,39 @@ See [outputs/oos_spatial_benchmark.csv](outputs/oos_spatial_benchmark.csv),
 [outputs/oos_feature_effects.csv](outputs/oos_feature_effects.csv). Run
 `make oos` to rebuild from cached Overpass layers and sibling repositories.
 
+### 6. External NCR out-of-sample test (1,040 stratified 2024–2026 Mapillary frames)
+
+To test generalization on brand-new Delhi NCR neighborhoods, we sampled up to
+two non-panoramic 2024–2026 Mapillary frames per 1 km UTM Zone 43N cell across
+all **521** covered cells (**424** completely unseen cells with zero overlap
+against the 5,132 training frames), screened all **1,040** frames locally with
+frozen `YOLO11s` (**492** detector-positive), and counted all 492 positive
+frames via `muse-spark-1.3` (`$2.27` total reported spend, `0` failures). All
+1,040 photos, manifests, detections, counts, and SHA-256 checksums are archived
+in a **restricted Zenodo deposition**:
+[doi:10.5281/zenodo.25769785](https://doi.org/10.5281/zenodo.25769785)
+([receipt](outputs/zenodo_archive.json)).
+
+- **External OOS transfer (trained strictly on the 5,132 Phase 1 frames):**
+  outer-NCR car-mounted imagery has a lower base rate (`2.4%` overall, `5.1%`
+  on YOLO-positive frames; 25 women-positive frames), yet `men_only` L2
+  logistic regression transfers with recalibrated Brier skill **+4.14%**
+  overall (**+4.02%** on YOLO-positive frames, calibration slope `1.04`).
+  Combining crowd count and OSM features via `gbdt` (`men_plus_osm`) achieves
+  the best external skill on every slice: **+5.62%** overall, **+4.07%** on the
+  424 unseen 1 km cells, and **+5.72%** on YOLO-positive frames (calibration
+  slope `1.08`). Ex-ante `osm_only` (`gbdt`) retains positive skill
+  (**+1.42%** overall, **+2.59%** on YOLO-positive frames).
+- **Crowd composition replicates externally:** pooled female pedestrian share
+  is **15.84%** (32 women / 202 classified pedestrians), matching
+  `streetview_delhi` (15.79%) and reproducing the same negative presence gap in
+  larger crowds (`4–7` bin: 46.2% observed vs. 58.2% i.i.d. benchmark,
+  `−12.1 pp`).
+
+See [outputs/external_ncr_oos.csv](outputs/external_ncr_oos.csv),
+[outputs/external_ncr_composition.csv](outputs/external_ncr_composition.csv),
+and [outputs/zenodo_archive.json](outputs/zenodo_archive.json).
+
 ## Reproduce
 
 The pilot analysis runs offline from `data/build/pilot.csv` with no external

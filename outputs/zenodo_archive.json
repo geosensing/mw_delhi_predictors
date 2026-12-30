@@ -1,0 +1,14 @@
+{
+  "deposition_id": 25769785,
+  "state": "done",
+  "submitted": true,
+  "access_right": "restricted",
+  "doi": "10.5281/zenodo.25769785",
+  "doi_url": "https://doi.org/10.5281/zenodo.25769785",
+  "record_url": "https://zenodo.org/record/25769785",
+  "filename": "ncr_mapillary_sample_2024_2026.tar.gz",
+  "n_images": 1040,
+  "size_bytes": 95320083,
+  "md5": "59b9325c2cf99c2df0a8407429734b53",
+  "sha256": "860ec05684acbf3382087a62961846d6bb3f7805888101d193bbcc439f4b7623"
+}

@@ -3,6 +3,7 @@
 | Path | What it is | Status |
 |---|---|---|
 | `data/build/pilot.csv` | 299 New Delhi street photos (2015–2021) with Muse pedestrian counts, Mask2Former person/rider counts, segmentation flags, and precomputed spatial cross-validation splits | Tracked in Git |
+| `data/raw/mapillary_sample/` | 1,040 stratified 2024–2026 Mapillary NCR street photos across 521 1 km cells (424 unseen), YOLO11s detections, and Muse (`muse-spark-1.3`) counts | Ignored by Git; restricted archive at [doi:10.5281/zenodo.25769785](https://doi.org/10.5281/zenodo.25769785) |
 | `data/raw/safetipin/` | Restricted Safetipin Delhi NCR audit records (26,560 visits, Nov 2013–Jan 2016) | Ignored by Git; request from [World Bank Reproducibility Package 565](https://reproducibility.worldbank.org/catalog/565) |
 
 ## Rebuilding `data/build/pilot.csv`

@@ -25,6 +25,8 @@ DELHI_POOLED_PARQUET = EXTRACTED_DIR / "delhi_pooled_features.parquet"
 OOS_SPATIAL_CSV = OUTPUTS_DIR / "oos_spatial_benchmark.csv"
 OOS_CROSS_SOURCE_CSV = OUTPUTS_DIR / "oos_cross_source.csv"
 OOS_FEATURE_EFFECTS_CSV = OUTPUTS_DIR / "oos_feature_effects.csv"
+EXTERNAL_NCR_OOS_CSV = OUTPUTS_DIR / "external_ncr_oos.csv"
+EXTERNAL_NCR_COMPOSITION_CSV = OUTPUTS_DIR / "external_ncr_composition.csv"
 
 EXPANDED_SOURCES_CSV = OUTPUTS_DIR / "expanded_sources.csv"
 EXPANDED_PREDICTIONS_CSV = OUTPUTS_DIR / "expanded_predictions.csv"
